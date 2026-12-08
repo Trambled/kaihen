@@ -22,6 +22,7 @@ all: build/codefs-view-test build/codefs-scan-test \
      build/codefs-ips-test build/codefs-ips.a64.o \
      build/sd-tree-scan-test build/sd-tree-scan.a64.o \
      build/romfs-compose-test build/romfs-image-test \
+     build/romfs-path-source-test \
      build/fs-arena-test build/fs-arena.a64.o \
      build/sd-file-catalog-test build/sd-file-catalog.a64.o \
      build/romfs-mount-bindings-test build/romfs-mount-bindings.a64.o \
@@ -144,6 +145,14 @@ build/romfs-image-test: romfs_image.cpp romfs_image.hpp romfs_image_test.cpp \
 	$(CXX) $(CXXFLAGS) romfs_image.cpp romfs_compose.cpp romfs_list.cpp \
 	    romfs_image_test.cpp resident_package.cpp \
 	    build/romfs-path.host.o -o $@
+
+# (nx2 fork) The image's kept file (romfs_path_source.cpp) with FS's calls
+# faked, several workers and the retire hook at once. The resident's
+# visibility attributes mean nothing to the PC's compiler.
+build/romfs-path-source-test: romfs_path_source.cpp romfs_path_source_test.cpp \
+                              resident_adapter.hpp codefs_identity.hpp | build
+	$(CXX) $(CXXFLAGS) -Wno-attributes -pthread romfs_path_source.cpp \
+	    romfs_path_source_test.cpp -o $@
 
 build/romfs-mount-plan-test: romfs_mount_plan.cpp romfs_mount_plan.hpp \
                              romfs_mount_plan_test.cpp sd_file_catalog.cpp \
@@ -312,6 +321,7 @@ build/storage-bindings-test: storage_bindings.cpp storage_bindings_test.cpp \
 test: all
 	./build/romfs-compose-test
 	./build/romfs-image-test
+	./build/romfs-path-source-test
 	./build/codefs-nso-test
 	./build/codefs-ips-test
 	./build/codefs-view-test
@@ -355,6 +365,9 @@ build/builtin-resident-adapter.o: resident_adapter.cpp \
 
 # (nx2 fork) small: the resident's code pages are nearly full
 build/builtin-read_diag.o: read_diag.cpp usb_mailbox.hpp resident_adapter.hpp | build
+	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
+
+build/builtin-romfs_path_source.o: romfs_path_source.cpp resident_adapter.hpp | build
 	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
 
 build/builtin-romfs_usb_source.o: romfs_usb_source.cpp usb_mailbox.hpp | build

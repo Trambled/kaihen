@@ -95,6 +95,16 @@ struct ReadDiag {
     std::uint64_t worst_offset;
     std::uint64_t worst_size;
     ReadDiagSlot slots[ReadDiagSlots];
+    /// Reads that failed, and the last of them. A file's failed read is
+    /// counted again as the game's read that it was part of.
+    std::uint64_t failed;
+    std::uint64_t failed_result;
+    std::uint64_t failed_kind;
+    std::uint64_t failed_offset;
+    std::uint64_t failed_size;
+    /// Times the image's kept file failed and was opened again
+    /// (romfs_path_source.cpp).
+    std::uint64_t reopened;
 };
 static_assert(ReadDiagOffset + sizeof(ReadDiag) <= UsbMailboxSize);
 static_assert(sizeof(UsbMailbox) <= ReadDiagOffset);

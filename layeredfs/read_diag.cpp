@@ -65,7 +65,12 @@ extern "C" void* layeredfsDiagBegin(uint64_t kind, uint64_t offset,
     return nullptr;
 }
 
-extern "C" void layeredfsDiagEnd(void* taken) {
+extern "C" void layeredfsDiagReopened() {
+    LayeredFs::ReadDiag* diag = notes();
+    if (diag) __atomic_fetch_add(&diag->reopened, 1, __ATOMIC_RELAXED);
+}
+
+extern "C" void layeredfsDiagEnd(void* taken, uint32_t result) {
     using namespace LayeredFs;
     if (!taken) return;
     auto* slot = static_cast<ReadDiagSlot*>(taken);
@@ -81,6 +86,13 @@ extern "C" void layeredfsDiagEnd(void* taken) {
             diag->worst_size = slot->size;
         }
         __atomic_fetch_add(&diag->reads, 1, __ATOMIC_RELAXED);
+        if (result) {
+            __atomic_fetch_add(&diag->failed, 1, __ATOMIC_RELAXED);
+            diag->failed_result = result;
+            diag->failed_kind = slot->busy;
+            diag->failed_offset = slot->offset;
+            diag->failed_size = slot->size;
+        }
     }
     __atomic_store_n(&slot->busy, 0, __ATOMIC_RELEASE);
 }

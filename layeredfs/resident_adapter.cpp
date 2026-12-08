@@ -328,6 +328,10 @@ extern "C" void layeredfsBindOpenResult(std::uint32_t result,
     }
 }
 
+#if defined(LAYEREDFS_BUILTIN)
+extern "C" void layeredfsCloseImageFiles();
+#endif
+
 // The retire hook is the final-release branch after the native atomic
 // decrement.
 extern "C" void layeredfsRetireStorage(void* storage) {
@@ -339,8 +343,13 @@ extern "C" void layeredfsRetireStorage(void* storage) {
         LayeredFs::retireRomfsMount(fallback->romfs_mounts, storage);
 #endif
     if (fallback && fallback->bindings &&
-        LayeredFs::releaseStorage(fallback->bindings, storage))
+        LayeredFs::releaseStorage(fallback->bindings, storage)) {
+#if defined(LAYEREDFS_BUILTIN)
+        // (nx2 fork) romfs_path_source.cpp
+        layeredfsCloseImageFiles();
+#endif
         LayeredFs::releaseResidentBinding(entry.root);
+    }
 }
 #endif
 
@@ -464,7 +473,7 @@ static std::uint32_t runProbe(const LayeredFs::ResidentContext& context) {
 extern "C" void* layeredfsDiagBegin(std::uint64_t kind, std::uint64_t offset,
                                     std::uint64_t size, const char* directory,
                                     const char* name);
-extern "C" void layeredfsDiagEnd(void* slot);
+extern "C" void layeredfsDiagEnd(void* slot, std::uint32_t result);
 #endif
 
 extern "C" std::uint32_t layeredfsReadDispatch(
@@ -544,7 +553,7 @@ extern "C" std::uint32_t layeredfsReadDispatch(
         result = context->original_read(storage, offset, buffer, size);
     }
 #if defined(LAYEREDFS_BUILTIN)
-    layeredfsDiagEnd(diag);
+    layeredfsDiagEnd(diag, result);
 #endif
     return result;
 #endif

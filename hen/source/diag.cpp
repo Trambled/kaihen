@@ -71,6 +71,14 @@ size_t describeReads(char* text, size_t length, size_t capacity) {
                      toMs(notes.worst_ticks),
                      notes.worst_kind == LayeredFs::ReadDiagFile ? "a file of the card" : "the game's read",
                      notes.worst_offset, notes.worst_size);
+    if (notes.failed)
+        length = add(text, length, capacity,
+                     "; FAILED reads %lu (the last: result 0x%lx, %s, offset 0x%lx, %lu bytes)",
+                     notes.failed, notes.failed_result,
+                     notes.failed_kind == LayeredFs::ReadDiagFile ? "a file of the card" : "the game's read",
+                     notes.failed_offset, notes.failed_size);
+    if (notes.reopened)
+        length = add(text, length, capacity, "; the image's kept file opened again %lu times", notes.reopened);
     const u64 now = armGetSystemTick();
     unsigned in_flight = 0;
     for (const ReadDiagSlot& slot : notes.slots) {

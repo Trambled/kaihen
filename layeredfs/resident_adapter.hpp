@@ -125,6 +125,14 @@ struct ResidentRoot {
     // (usb_mailbox.hpp) that HEN has mapped and set up: the reads in flight
     // are then noted there.
     std::uint64_t read_diag;
+    // (nx2 fork) The image a view names by its path stays open between
+    // reads (romfs_path_source.cpp): the address of its path, or zero,
+    // under a generation in the top 16 bits, and up to two open files of
+    // it, each with its generation and used by one worker at a time. The
+    // retire hook empties them. The resident's own pages are read-only in
+    // FS, so they live here.
+    std::uint64_t image_path;
+    std::uint64_t image_files[2];
 };
 
 // Diagnostic forwarding does not publish a new context, so it can reserve
