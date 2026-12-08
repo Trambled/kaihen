@@ -4,10 +4,47 @@ kaiHEN (改変) is a homebrew environment and minimal "custom firmware" for Swit
 
 ## About this fork (nx2)
 
-This branch, `nx2-20261201`, is ouncebrew's kaiHEN `20261201` with a few
-additions for tools that run a game from SD card files (nx2-layered,
-nx2-flow). A title folder that doesn't use them behaves exactly as with stock
-kaiHEN. All of them are marked "(nx2 fork)" in the code.
+This branch, `nx2-usb-romfs-autoloader-20261208.1`, is
+[SeanHeuc/kaihen](https://github.com/SeanHeuc/kaihen) `20261208.1` (the
+kaiHEN that Civ-Autoloader advises: HEN and plugin reload, R at a game's
+launch) with a few additions for tools that run a game from SD card files
+(nx2-layered, nx2-flow). A title folder that doesn't use them behaves exactly
+as with stock kaiHEN. All of them are marked "(nx2 fork)" in the code.
+
+It changes two of kaiHEN's files, `kaihen/bin/hen/main` and
+`kaihen/bin/ro/main`; the rest of the card is `20261208.1`'s own, and must be
+that version. nx2-flow's releases attach them as one zip,
+`kaihen-nx2-fork-20261208.1.zip`.
+
+### What this branch changes over SeanHeuc/kaihen 20261208.1
+
+| Change | Where | What it is for |
+| --- | --- | --- |
+| **The game's image stays open between reads** | `layeredfs/romfs_path_source.cpp` | Every read of `romfs.bin` used to open the file, read and close it again (about 4 ms a read on the console it was measured on). The file is now opened once and kept. Measured there: a game's videos went from stuttering (250 reads a second) to smooth, loading reached 1800 to 2900 reads a second, and one game's start went from about a minute to about 15 seconds. |
+| The kept file is given back | same file, `layeredfsCloseImageFiles()` | It is closed when the game's storage is retired, so the image can be renamed or deleted once the game is closed. A kept file whose read fails is closed and opened again once before the read is given up. Tried on a console: closing a game, and sleeping for 4, 6 and 30 minutes in the middle of a video. |
+| `romfs.whole`, `romfs.layer.bin`, `nx2.ini` | `layeredfs/`, `hen/source/` | As below: a whole RomFS image, a second image over it, and files named where they are. |
+| An image on a USB drive or a PC (`usb:/`, `net:/`) | `usbms/`, `hen/source/net_client.cpp`, `ro/source/fs_memory.cpp` | As below. This is the part that changes RO. Loose mod files and these two sources are read as before: only an image on the SD card is kept open. |
+| `[diag]` in `sd:/kaihen/kaihen.ini` | `hen/source/diag.cpp`, `layeredfs/read_diag.cpp` | Off unless asked for. `heartbeat = 5` writes a line to `sd:/kaihen/heartbeat.txt` every 5 seconds while a game runs; `reads = 1` adds the game's reads to it: how many, the longest one, how many failed (with the last one's result, offset and size) and how many times the kept file was opened again. For reports of freezes and stutter. |
+| `sd:/kaihen/layeredfs/status.txt` | `hen/source/` | After each start: which files served the game and whether the view was made, or why not. |
+| `tools/hen-reload` | a program for hbmenu | Asks HEN for the reload that `20261208.1` added, and shows each step. |
+
+Known limits of this build:
+
+- **A HEN reload with `[diag] reads = 1` leaves LayeredFS off** until the
+  console restarts (the fork's own guard: the diagnostics' pages are still
+  mapped in FS). With `reads` off the reload wasn't tried.
+- A reload reported that RO wasn't replaced (result 0x1759) on the one
+  console it was tried on. Restart the console after replacing these files.
+- A sleep of days was not tried, nor a USB drive or a PC with this build
+  (that code is the same as on the `20261202.1` branch).
+- `layeredfs`'s resident runs inside FS from read-only pages and is at most
+  0x8000 bytes: the state it changes lives in `ResidentRoot`, which is now
+  exactly full (0x80 bytes).
+
+Tests: `make -C layeredfs test` on a PC includes
+`build/romfs-path-source-test`, which reads two images from several threads
+while they are opened, closed and replaced, and fails if a read ever gets
+another image's file.
 
 | In `sdmc:/kaihen/contents/<id>/` | Effect |
 | --- | --- |
@@ -73,8 +110,9 @@ replace = 1
 - `sd:/kaihen/layeredfs/usb-status.txt` says what the last game read from the
   drive or the PC: how much, how fast, and what failed.
 - The drive must stay in, and the PC must keep serving, while the game runs.
-- The branch `nx2-usb-romfs-autoloader-20261202.1` is the same on
-  SeanHeuc/kaihen `20261202.1`.
+- Older lines of the same work: `nx2-usb-romfs` (on the official
+  `20261201.1`) and `nx2-usb-romfs-autoloader-20261202.1` (on SeanHeuc/kaihen
+  `20261202.1`), without the image kept open.
 
 Each key is optional; without `dir` lines the loose files still come from
 `romfs/`. A folder that isn't there is skipped. `status.txt` says when the
