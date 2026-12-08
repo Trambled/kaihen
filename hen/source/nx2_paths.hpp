@@ -7,6 +7,8 @@
 //   image = /nx2/game/romfs.bin       ; instead of romfs.bin (a file, or a
 //                                      ; folder of parts)
 //   replace = 1                        ; the image replaces the game's RomFS
+//   whole = 1                          ; the same, by the fork's own way
+//                                      ; (romfs.whole); it wins over replace
 //   layer = /nx2/game/update.bin       ; instead of romfs.layer.bin
 //   dir = /nx2/game/mods/A/romfs       ; loose files, instead of romfs/;
 //   dir = /nx2/game/mods/B/romfs       ; several, the later ones win
@@ -39,6 +41,8 @@ struct Config {
     u64 program_id = 0;
     bool present = false;
     bool replace = false;
+    /// whole = 1: as romfs.whole beside the image.
+    bool whole = false;
     size_t dir_count = 0;
     char image[LayeredFs::SdTreePathCapacity] = {};
     char layer[LayeredFs::SdTreePathCapacity] = {};

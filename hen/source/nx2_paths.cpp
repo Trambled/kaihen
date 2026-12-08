@@ -166,6 +166,10 @@ void parse(const char* text, size_t size, Config* config) {
                 understood = value_end - value == 1 &&
                              (*value == '0' || *value == '1');
                 if (understood) config->replace = *value == '1';
+            } else if (equals(key, key_end, "whole")) {
+                understood = value_end - value == 1 &&
+                             (*value == '0' || *value == '1');
+                if (understood) config->whole = *value == '1';
             } else if (equals(key, key_end, "usb_urb") ||
                        equals(key, key_end, "usb_urbs")) {
                 // (experimental) a decimal number

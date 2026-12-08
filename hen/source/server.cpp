@@ -2,6 +2,7 @@
 #include <cstring>
 #include "server.hpp"
 #include "log.hpp"
+#include "diag.hpp"
 
 namespace {
 
@@ -519,6 +520,8 @@ Result HenServer::adoptFilesystemRoot(Handle copied_root) {
         config_ = KaihenConfig{};
     hen::logConfigure(copied_root, config_.log_sd);
     hen::logWrite("hen fs-root 0x%x", static_cast<unsigned>(copied_root));
+    // (nx2 fork, diagnostics) off unless kaihen.ini has [diag] heartbeat
+    Diag::configure(copied_root, config_.diag_heartbeat, config_.diag_reads);
     layeredfs_.setFilesystemRoot(fs_root_);
     layeredfs_.setConfig(config_);
     game_.setOverrideButton(config_.hbloader_override_button);

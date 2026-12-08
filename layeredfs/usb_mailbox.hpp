@@ -60,4 +60,43 @@ struct UsbMailbox {
     std::uint64_t timeouts;
 };
 
+/// (nx2 fork, diagnostics) What the resident is reading right now, for HEN
+/// to copy to the card (kaihen.ini, [diag] reads). It sits in the mailbox's
+/// page, after the mailbox, and is used only once HEN has mapped the page,
+/// written ReadDiagMagic and set ResidentRoot::read_diag to its address.
+inline constexpr std::uint64_t ReadDiagOffset = 0x800;
+/// "NX2DIAG1" in memory.
+inline constexpr std::uint64_t ReadDiagMagic = 0x3147414944325846ull;
+inline constexpr unsigned ReadDiagSlots = 8;
+inline constexpr unsigned ReadDiagNameSize = 48;
+/// The kinds of read a slot holds (ReadDiagSlot::busy).
+inline constexpr std::uint64_t ReadDiagGame = 1;  // a read of the game's RomFS
+inline constexpr std::uint64_t ReadDiagFile = 2;  // a file of the card, for one
+
+struct ReadDiagSlot {
+    /// Zero when free, else the kind of the read in it.
+    std::uint64_t busy;
+    /// The counter (cntpct_el0) when the read began.
+    std::uint64_t start;
+    std::uint64_t offset;
+    std::uint64_t size;
+    /// For a file: the end of its path, zero-terminated.
+    char name[ReadDiagNameSize];
+};
+
+struct ReadDiag {
+    std::uint64_t magic;
+    /// Reads finished, and reads that found no free slot.
+    std::uint64_t reads;
+    std::uint64_t unslotted;
+    /// The longest finished read.
+    std::uint64_t worst_ticks;
+    std::uint64_t worst_kind;
+    std::uint64_t worst_offset;
+    std::uint64_t worst_size;
+    ReadDiagSlot slots[ReadDiagSlots];
+};
+static_assert(ReadDiagOffset + sizeof(ReadDiag) <= UsbMailboxSize);
+static_assert(sizeof(UsbMailbox) <= ReadDiagOffset);
+
 } // namespace LayeredFs

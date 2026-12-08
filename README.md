@@ -12,7 +12,7 @@ kaiHEN. All of them are marked "(nx2 fork)" in the code.
 | In `sdmc:/kaihen/contents/<id>/` | Effect |
 | --- | --- |
 | `romfs.layer.bin` | With `romfs.replace`: a second RomFS image, one file, laid over `romfs.bin` and under the loose files of `romfs/` (an update kept apart from the base, or a mod packed as an image). One whose header doesn't fit its size is left out. |
-| `romfs.whole` | The earlier fork's name for `romfs.replace`, taken as it. |
+| `romfs.whole` | An empty file. As `romfs.replace`, `romfs.bin` stands in for the game's RomFS, but served the fork's own way (see "Whole and replace" below). With both files, `romfs.whole` wins. It is also found beside the image that `nx2.ini` names (`x.bin` has `x.whole`). |
 | `nx2.ini` | Where the title's RomFS mods are read from, so that files kept elsewhere on the SD card need not be moved into this folder (see below). |
 
 `nx2.ini` (paths start at the SD card's root; `;` or `#` start a comment):
@@ -21,6 +21,7 @@ kaiHEN. All of them are marked "(nx2 fork)" in the code.
 [romfs]
 image = /nx2/game/romfs.bin       ; instead of romfs.bin (a file or a folder of parts)
 replace = 1                       ; the image replaces the game's RomFS (as romfs.replace)
+whole = 1                         ; the same, the fork's own way (as romfs.whole); it wins over replace
 layer = /nx2/game/update.bin      ; instead of romfs.layer.bin
 dir = /nx2/game/mods/A/romfs      ; loose files, instead of romfs/ (up to 5;
 dir = /nx2/game/mods/B/romfs      ;  a file in several is taken from the last)
@@ -28,6 +29,24 @@ dir = /nx2/game/mods/B/romfs      ;  a file in several is taken from the last)
 [saves]
 dir = /nx2/game/saves             ; read by tools; not used by HEN yet
 ```
+
+### Whole and replace
+
+Both make `romfs.bin` the game's entire RomFS, and both read it through the
+same code inside FS. With either, an image whose header doesn't fit its
+size (an incomplete copy) gets no view: the game then starts with its own
+RomFS, and the status file says why. They differ in one thing:
+
+| | `romfs.replace` (kaiHEN's) | `romfs.whole` (the fork's) |
+| --- | --- | --- |
+| Bytes of the view beyond the image's end (the padding between files laid over it, or the end of a game's RomFS that is longer than the image) | Read from the game's RomFS, or zero beyond it. | Read from the image's start: nothing is ever read from the game's RomFS. |
+
+Those bytes belong to no file, so a game shouldn't read them either way;
+`romfs.whole` is there to tell whether one does. After each start of a game
+with mods, `sdmc:/kaihen/layeredfs/status.txt` says which of the two served
+the image, and whether the view was made (`View: made; ...`) or not (`View:
+NOT made, so the game reads its own RomFS: ...`, with the result, the step
+that failed and the image's size).
 
 ### Highly experimental: an image on a USB drive or on a PC (branch `nx2-usb-romfs`)
 

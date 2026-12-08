@@ -108,6 +108,11 @@ class LayeredFsInstallation {
     /// replace the game's RomFS (formatLayeredFsRomfsReplacePath), or the
     /// earlier fork's romfs.whole (nx2 fork).
     bool romfsImageReplaces(u64 program_id);
+    /// (nx2 fork) True when the image is to be served the fork's own way
+    /// (RomfsImageRole::Whole) instead of kaiHEN's (Base): romfs.whole in
+    /// the title's folder or beside the image that nx2.ini names, or
+    /// nx2.ini's whole = 1. It wins over romfs.replace and replace = 1.
+    bool romfsImageWhole(u64 program_id);
     /// (nx2 fork) The size of the title's romfs.layer.bin, one file, in
     /// layout; false when it has none.
     bool describeRomfsLayer(u64 program_id,

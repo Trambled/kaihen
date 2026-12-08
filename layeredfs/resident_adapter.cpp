@@ -459,6 +459,14 @@ static std::uint32_t runProbe(const LayeredFs::ResidentContext& context) {
 }
 #endif
 
+#if defined(LAYEREDFS_BUILTIN)
+// (nx2 fork, diagnostics) read_diag.cpp
+extern "C" void* layeredfsDiagBegin(std::uint64_t kind, std::uint64_t offset,
+                                    std::uint64_t size, const char* directory,
+                                    const char* name);
+extern "C" void layeredfsDiagEnd(void* slot);
+#endif
+
 extern "C" std::uint32_t layeredfsReadDispatch(
     void* storage, std::int64_t offset, const LayeredFs::Buffer* buffer,
     std::int64_t size) {
@@ -524,12 +532,21 @@ extern "C" std::uint32_t layeredfsReadDispatch(
     view.read_original = LayeredFs::readOriginalRange;
 
     std::uint32_t result = 0;
-    if (LayeredFs::readOverlay(view, static_cast<std::uint64_t>(offset),
-                               buffer->data, static_cast<std::uint64_t>(size),
-                               &result)) {
-        return result;
+#if defined(LAYEREDFS_BUILTIN)
+    // (nx2 fork, diagnostics) null unless HEN turned the notes on
+    void* const diag = layeredfsDiagBegin(
+        1, static_cast<std::uint64_t>(offset),
+        static_cast<std::uint64_t>(size), nullptr, nullptr);
+#endif
+    if (!LayeredFs::readOverlay(view, static_cast<std::uint64_t>(offset),
+                                buffer->data, static_cast<std::uint64_t>(size),
+                                &result)) {
+        result = context->original_read(storage, offset, buffer, size);
     }
-    return context->original_read(storage, offset, buffer, size);
+#if defined(LAYEREDFS_BUILTIN)
+    layeredfsDiagEnd(diag);
+#endif
+    return result;
 #endif
 }
 

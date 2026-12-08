@@ -48,6 +48,7 @@ char g_file_path[0x301] = {};
 
 Thread g_thread;
 bool g_serving = false;
+Result g_map_result = 0;   // what the check after the mapping said
 bool g_mapped = false;     // the mailbox's pages are mapped as data in FS
 Service* g_ro = nullptr;
 Handle g_fs_process = INVALID_HANDLE;
@@ -408,6 +409,30 @@ void release() {
     mutexUnlock(&g_lock);
 }
 
+Result mapPages(Service* ro, Handle fs_process, u64 source, u64 mailbox) {
+    if (!ro || fs_process == INVALID_HANDLE || !source || !mailbox) return Failed;
+    if (g_mapped) return g_map_result;
+    static MemoryInfo info;
+    // The pages become data at mailbox, an address that was free: FS
+    // (the resident) and RO both reach them there. Nothing has used
+    // them (views stop before them), and the resident reads the mailbox
+    // only for a USB view, which is published after this succeeds.
+    Result rc = ouncehenMapFsData(ro, fs_process, source, mailbox,
+                                  LayeredFs::UsbReserveSize);
+    if (R_SUCCEEDED(rc)) {
+        g_mapped = true;  // never mapped a second time, whatever follows
+        info = {};
+        rc = ouncehenQueryFsMemory(ro, fs_process, mailbox, &info);
+        if (R_SUCCEEDED(rc) &&
+            (info.type != MemType_ModuleCodeMutable || info.perm != Perm_Rw ||
+             info.attr || info.addr != mailbox ||
+             info.size != LayeredFs::UsbReserveSize))
+            rc = Failed;
+        g_map_result = rc;
+    }
+    return rc;
+}
+
 Result serve(Service* ro, Handle fs_process, u64 source, u64 mailbox) {
     if (g_serving) return mailbox == g_mailbox ? 0 : Failed;
     if (!ro || fs_process == INVALID_HANDLE || !source || !mailbox) return Failed;
@@ -415,25 +440,9 @@ Result serve(Service* ro, Handle fs_process, u64 source, u64 mailbox) {
     static MemoryInfo info;
     unsigned stage = 1;
     Result rc = 0;
-    if (!g_mapped) {
-        // The pages become data at mailbox, an address that was free: FS
-        // (the resident) and RO both reach them there. Nothing has used
-        // them (views stop before them), and the resident reads the mailbox
-        // only for a USB view, which is published after this succeeds.
+    if (!g_mapped)
         step("4 mapping the mailbox's pages as data at a free FS address (RO)");
-        rc = ouncehenMapFsData(ro, fs_process, source, mailbox,
-                               LayeredFs::UsbReserveSize);
-        if (R_SUCCEEDED(rc)) {
-            g_mapped = true;  // never mapped a second time, whatever follows
-            info = {};
-            rc = ouncehenQueryFsMemory(ro, fs_process, mailbox, &info);
-            if (R_SUCCEEDED(rc) &&
-                (info.type != MemType_ModuleCodeMutable || info.perm != Perm_Rw ||
-                 info.attr || info.addr != mailbox ||
-                 info.size != LayeredFs::UsbReserveSize))
-                rc = Failed;
-        }
-    }
+    rc = mapPages(ro, fs_process, source, mailbox);
     // A fresh mailbox: free, no request; done and request start at one
     // because RO publishes done by compare-and-swap of a non-zero word.
     alignas(0x1000) static UsbMailbox box;

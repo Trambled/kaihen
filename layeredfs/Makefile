@@ -58,9 +58,11 @@ build/codefs-ips-test: codefs_ips.cpp codefs_ips.hpp \
                        codefs_ips_test.cpp codefs_nso.hpp | build
 	$(CXX) $(CXXFLAGS) codefs_ips.cpp codefs_ips_test.cpp -o $@
 
+# (nx2 fork) small, for the room read_diag.cpp takes: IPS patches are applied
+# once, when a game starts
 build/codefs-ips.a64.o: codefs_ips.cpp codefs_ips.hpp \
                           codefs_nso.hpp | build
-	$(A64_PREFIX)g++ $(A64_RESIDENT_FLAGS) -c $< -o $@
+	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
 
 build/codefs-scan-test: codefs_scan.cpp codefs_scan.hpp codefs_scan_test.cpp \
                         codefs_view.hpp | build
@@ -225,12 +227,15 @@ build/codefs-runtime.a64.o: codefs_runtime.cpp codefs_bindings.hpp \
 	    -fno-exceptions -fno-rtti -fPIE -mbranch-protection=bti \
 	    -c $< -o $@
 
+# (nx2 fork) small, for the room read_diag.cpp takes: IPS patches are applied
+# once, when a game starts
 build/codefs-ips-runtime.a64.o: codefs_ips_runtime.cpp codefs_bindings.hpp \
                                 codefs_ips.hpp codefs_nso.hpp fs_arena.hpp | build
-	$(A64_PREFIX)g++ $(A64_RESIDENT_FLAGS) -c $< -o $@
+	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
 
+# (nx2 fork) small, as the IPS code above: a package is read when a game starts
 build/codefs-package.a64.o: codefs_package.cpp codefs_package.hpp | build
-	$(A64_PREFIX)g++ $(A64_RESIDENT_FLAGS) -c $< -o $@
+	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
 
 build/codefs-virtual-file.a64.o: codefs_virtual_file.cpp \
                                  codefs_virtual_file.hpp \
@@ -347,6 +352,9 @@ build/builtin-resident-adapter.o: resident_adapter.cpp \
 	    -DLAYEREDFS_BUILTIN -c $< -o $@
 
 # (nx2 fork) small: the resident's code pages are nearly full
+build/builtin-read_diag.o: read_diag.cpp usb_mailbox.hpp resident_adapter.hpp | build
+	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
+
 build/builtin-romfs_usb_source.o: romfs_usb_source.cpp usb_mailbox.hpp | build
 	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
 
@@ -383,6 +391,7 @@ build/builtin-resident.elf: build/builtin-resident-header.o \
                             build/codefs-directory-view.a64.o \
                             build/codefs-runtime.a64.o \
                             build/builtin-romfs_path_source.o                             build/builtin-romfs_usb_source.o \
+                            build/builtin-read_diag.o \
                             build/codefs-nso.a64.o \
                             build/codefs-ips.a64.o \
                             build/codefs-ips-runtime.a64.o \

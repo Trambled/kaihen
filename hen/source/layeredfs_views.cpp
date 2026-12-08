@@ -4,11 +4,14 @@
 // resident. layeredfs_install_plan.cpp installs the resident itself.
 #include "layeredfs_install_plan.hpp"
 
+#include <cstring>
+
 #include "layeredfs_heap_channel.hpp"
 #include "layeredfs_heap_layout.hpp"
 #include "layeredfs_snapshot.hpp"
 #include "nx2_paths.hpp"
 #include "usb_image.hpp"
+#include "diag.hpp"
 #include "../../layeredfs/resident_package.hpp"
 
 using namespace LayeredFsHeapLayout;
@@ -146,6 +149,31 @@ bool LayeredFsInstallation::romfsImageReplaces(u64 program_id) {
     type = FsDirEntryType_Dir;
     return formatLayeredFsRomfsWholePath(program_id, path) &&
            R_SUCCEEDED(fsFsGetEntryType(&sd_, path, &type)) &&
+           type == FsDirEntryType_File;
+}
+
+bool LayeredFsInstallation::romfsImageWhole(u64 program_id) {
+    char path[LayeredFs::SdTreePathCapacity] = {};
+    FsDirEntryType type = FsDirEntryType_Dir;
+    if (!forwarding_active_ || !serviceIsActive(&sd_.s)) return false;
+    const Nx2Paths::Config* config = Nx2Paths::forTitle(program_id);
+    if (config && config->whole) return true;
+    if (formatLayeredFsRomfsWholePath(program_id, path) &&
+        R_SUCCEEDED(fsFsGetEntryType(&sd_, path, &type)) &&
+        type == FsDirEntryType_File)
+        return true;
+    // Beside the image that nx2.ini names on the card: "x.bin" has
+    // "x.whole" (nx2-flow leaves romfs.whole there, with the game's files).
+    if (!config || !config->image[0] || UsbImage::isUsbPath(config->image))
+        return false;
+    const size_t length = std::strlen(config->image);
+    if (length <= 4 || length + 3 > sizeof(path) ||
+        std::memcmp(config->image + length - 4, ".bin", 4))
+        return false;
+    std::memcpy(path, config->image, length - 4);
+    std::memcpy(path + length - 4, ".whole", 7);
+    type = FsDirEntryType_Dir;
+    return R_SUCCEEDED(fsFsGetEntryType(&sd_, path, &type)) &&
            type == FsDirEntryType_File;
 }
 
@@ -292,6 +320,20 @@ Result LayeredFsInstallation::publishLooseSnapshot(
     }
 
     Result result = 0;
+    // (nx2 fork, diagnostics; diag.hpp) The notes of reads in flight, when
+    // kaihen.ini asks for them: the mailbox's page is mapped and the notes
+    // are cleared there, before the channel below is in use. Their address
+    // goes into the root further down; a failure leaves the notes off and
+    // the view is published as ever.
+    u64 read_notes = 0;
+    if (Diag::readsWanted() &&
+        R_SUCCEEDED(UsbImage::mapPages(ro_, fs_process_,
+                                       plan_.heap_source + UsbMailboxOffset,
+                                       plan_.usb_destination)) &&
+        R_SUCCEEDED(Diag::prepareReads(
+            ro_, fs_process_,
+            plan_.usb_destination + LayeredFs::ReadDiagOffset)))
+        read_notes = plan_.usb_destination + LayeredFs::ReadDiagOffset;
     // Reserve the entire span before any write. Partial writes can never be
     // reused because another FS worker may observe a later request.
     next_version_address_ = next_address;
@@ -308,6 +350,10 @@ Result LayeredFsInstallation::publishLooseSnapshot(
          reinterpret_cast<u64>(before.active) !=
              current_context_address_))
         result = InvalidState;
+    if (R_SUCCEEDED(result) && read_notes)
+        result = writer.write(
+            root_address + offsetof(LayeredFs::ResidentRoot, read_diag),
+            &read_notes, sizeof(read_notes));
     if (R_SUCCEEDED(result))
         result = stageVersionBytes(writer, snapshot->remote_address,
                                    snapshot->bytes, snapshot->byte_count);

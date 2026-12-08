@@ -51,6 +51,11 @@ Result read(u64 offset, void* output, size_t size);
 /// address the resident has, and starts answering it there. Once.
 Result serve(Service* ro, Handle fs_process, u64 source, u64 mailbox);
 
+/// The first step of serve() alone: the mailbox's pages mapped as data at
+/// mailbox, once. For the notes of reads in flight (diag.hpp), which sit in
+/// the same page and may be wanted with no USB title.
+Result mapPages(Service* ro, Handle fs_process, u64 source, u64 mailbox);
+
 /// Lets the drive go (its usb:hs session: usb:hs gives one), for a
 /// homebrew program that asks SM for usb:hs. Reads of the image fail
 /// until the next open(), which takes the drive again.
