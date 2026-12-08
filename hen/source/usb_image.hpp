@@ -56,6 +56,11 @@ Result serve(Service* ro, Handle fs_process, u64 source, u64 mailbox);
 /// the same page and may be wanted with no USB title.
 Result mapPages(Service* ro, Handle fs_process, u64 source, u64 mailbox);
 
+/// True once the mailbox's pages are mapped as data in FS. They then stay
+/// so until the console restarts: a HEN reload cannot hand that region of
+/// FS's heap to the next HEN as plain heap (layeredfs_install_plan.cpp).
+bool pagesMapped();
+
 /// Lets the drive go (its usb:hs session: usb:hs gives one), for a
 /// homebrew program that asks SM for usb:hs. Reads of the image fail
 /// until the next open(), which takes the drive again.

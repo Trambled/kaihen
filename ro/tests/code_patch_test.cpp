@@ -1,4 +1,19 @@
-// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Copyright (c) ouncebrew
+ *
+ * This program is free software; you can redistribute it and/or modify it
+ * under the terms and conditions of the GNU General Public License,
+ * version 2, as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for
+ * more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
 // FS executable patch ownership against a mocked process alias. This checks
 // installation, overlap rejection, automatic restore, and retry after a
 // restore conflict without touching the console.
@@ -208,7 +223,7 @@ int main() {
 
     const OuncehenFsCodeMapping mapping = {FsPid, FsHeap, FsFree, 4096};
     retained = false;
-    assert(mapFsCode(&owner, FsProcess, mapping, &retained) == 0);
+    assert(mapFsCode(&owner, FsProcess, mapping, &retained, false) == 0);
     assert(retained && g_code_maps == 1 && g_code_permissions == 1);
     assert(findCodeMapping(mapping));
     // Closing the session must not pull code out from under an FS thread.

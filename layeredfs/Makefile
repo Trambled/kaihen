@@ -51,8 +51,9 @@ build/codefs-nso-test: codefs_nso.cpp codefs_nso.hpp \
                        codefs_nso_test.cpp | build
 	$(CXX) $(CXXFLAGS) codefs_nso.cpp codefs_nso_test.cpp -o $@
 
+# (nx2 fork) small, as codefs_ips: a module is read once, when a game starts
 build/codefs-nso.a64.o: codefs_nso.cpp codefs_nso.hpp | build
-	$(A64_PREFIX)g++ $(A64_RESIDENT_FLAGS) -c $< -o $@
+	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
 
 build/codefs-ips-test: codefs_ips.cpp codefs_ips.hpp \
                        codefs_ips_test.cpp codefs_nso.hpp | build
@@ -207,10 +208,11 @@ build/signed-policy.a64.o: signed_policy.cpp signed_policy.hpp \
                            codefs_identity.hpp | build
 	$(A64_PREFIX)g++ $(A64_RESIDENT_SMALL_FLAGS) -c $< -o $@
 
+# (nx2 fork) -Os: a code mount is made once, when a game starts
 build/codefs-mount.a64.o: codefs_mount.cpp codefs_mount.hpp \
                           codefs_identity.hpp codefs_scan.hpp \
                           signed_policy.hpp | build
-	$(A64_PREFIX)g++ $(SWITCH2_CPU) -mtp=soft -std=gnu++20 -O2 \
+	$(A64_PREFIX)g++ $(SWITCH2_CPU) -mtp=soft -std=gnu++20 -Os \
 	    -Wall -Wextra -Werror -MMD -MP -ffreestanding -fno-builtin \
 	    -fno-exceptions -fno-rtti -fPIE -c $< -o $@
 
@@ -337,12 +339,12 @@ test: all
 
 # The built-in resident has BUILTIN_CODE_SIZE code pages and is installed by
 # HEN.
-build/builtin-resident-entry.o: resident_entry.S \
+build/builtin-resident-entry.o: resident_entry.S entry_count.h \
                                 resident_memory_layout.h | build
 	$(A64_PREFIX)gcc -DLAYEREDFS_MAPPED_RESIDENT -DLAYEREDFS_BUILTIN \
 	    -DLAYEREDFS_RESIDENT_CODE_SIZE=$(BUILTIN_CODE_SIZE) -c $< -o $@
 
-build/codefs-entry.o: codefs_entry.S | build
+build/codefs-entry.o: codefs_entry.S entry_count.h | build
 	$(A64_PREFIX)gcc -c $< -o $@
 
 build/builtin-resident-adapter.o: resident_adapter.cpp \
@@ -403,7 +405,7 @@ build/builtin-resident.elf: build/builtin-resident-header.o \
 
 build/builtin-resident.bin: build/builtin-resident.elf
 	$(A64_PREFIX)objcopy -O binary $< $@
-	@test $$(stat -c%s $@) -le $$(($(BUILTIN_CODE_SIZE)))
+	@test $$(wc -c < $@ | tr -d ' ') -le $$(($(BUILTIN_CODE_SIZE)))
 
 # The tail resident uses the tiny code model, which addresses everything
 # PC-relatively at byte granularity, so the same image runs at any 4-byte

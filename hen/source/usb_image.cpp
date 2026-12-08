@@ -409,6 +409,8 @@ void release() {
     mutexUnlock(&g_lock);
 }
 
+bool pagesMapped() { return g_mapped; }
+
 Result mapPages(Service* ro, Handle fs_process, u64 source, u64 mailbox) {
     if (!ro || fs_process == INVALID_HANDLE || !source || !mailbox) return Failed;
     if (g_mapped) return g_map_result;
