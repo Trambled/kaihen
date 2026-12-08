@@ -26,6 +26,8 @@ missing key or a value that does not parse, HEN uses the default
 | `modules` | `attach` | `0` | `1`: LayeredFS adds kaiHEN's attach module to every Switch 2 game, so that RO holds the game's process handle while it runs and plugins can reach the game (`../attach/README.md`). Turn it on for a plugin that needs it, such as a cheat engine. `0`: games run unchanged. Needs LayeredFS. |
 | `hbloader` | `override_key` | `R` | The button that, held when a game starts, opens hbmenu: `A`, `B`, `X`, `Y`, `LS`, `RS`, `L`, `R`, `ZL`, `ZR`, `PLUS`, `MINUS`, `DLEFT`, `DUP`, `DRIGHT` or `DDOWN`, as in Atmosphère's `override_config.ini`. Atmosphère's `!` (hbmenu unless the button is held) is not supported. |
 | `log` | `sd` | `0` | `1`/`true`: HEN appends its diagnostics to `sdmc:/kaihen/hen-log.txt` every two seconds. `0`/`false`: no log. |
+| `diag` | `heartbeat` | `0` | (nx2 fork) The seconds, 1 to 3600, between two lines that HEN appends to `sdmc:/kaihen/heartbeat.txt`; `0`: none. See below. |
+| `diag` | `reads` | `0` | (nx2 fork) `1`/`true`, with `heartbeat`: LayeredFS notes the reads it is serving, and the heartbeat writes the slow ones. Needs the fork's RO. |
 
 A game's own section, `[game.<program ID>]` with the program ID in 16 hex
 digits, overrides the global keys for that game. It can set `attach`. HEN
@@ -47,6 +49,19 @@ attach = 1
 
 `[log] sd` keeps a fixed-size log in memory and appends only the new lines
 to `sdmc:/kaihen/hen-log.txt` every two seconds. It is off by default.
+
+`[diag]` (nx2 fork) is for a game that stops answering where no PC watches
+the console. With `heartbeat = 5`, a thread of HEN's appends a line to
+`sdmc:/kaihen/heartbeat.txt` every five seconds, with the time since the
+console started and how long the write before took. After a stop, the last
+line tells when the card stopped taking writes: lines that end where the
+game stopped mean that FS or the card stopped, and lines that go on mean
+that they did not. The file starts anew past 512 KiB. With `reads = 1` as
+well, the LayeredFS resident notes each read it is serving, of the game's
+RomFS and of a file of the card for it, and the heartbeat adds the count,
+the longest read and every read that has been in flight for over a second
+(`IN FLIGHT`). The notes start with the first game that has mods. Both are
+off by default, and a change applies at HEN's next start.
 
 ## Control interface
 

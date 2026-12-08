@@ -17,6 +17,10 @@ extern uintptr_t layeredfsCodeFsOpenFileOriginal
 // (nx2 fork) romfs_usb_source.cpp
 uint32_t layeredfsReadUsbSource(uint64_t image_offset, void* destination,
                                 uint64_t size);
+// (nx2 fork, diagnostics) read_diag.cpp
+void* layeredfsDiagBegin(uint64_t kind, uint64_t offset, uint64_t size,
+                         const char* directory, const char* name);
+void layeredfsDiagEnd(void* slot);
 }
 
 namespace {
@@ -70,12 +74,18 @@ extern "C" uint32_t layeredfsReadPathSource(void* source, uint64_t offset,
         reinterpret_cast<decltype(CodeFsFileMethods::release)>(
             layeredfsFsFileRelease);
 
+    // (nx2 fork, diagnostics) null unless HEN turned the notes on
+    void* const diag = layeredfsDiagBegin(2, path_source->base_offset + offset,
+                                          size, path_source->directory,
+                                          path_source->name);
     void* file = nullptr;
     CodeFsFileOutput output = {&file};
     uint32_t result = open(layeredfsSdFilesystem, &output, path,
                            OpenModeRead);
-    if (result) return result;
-    if (!file) return InvalidSource;
+    if (result || !file) {
+        layeredfsDiagEnd(diag);
+        return result ? result : InvalidSource;
+    }
 
     FileSource opened = {
         file,
@@ -84,5 +94,6 @@ extern "C" uint32_t layeredfsReadPathSource(void* source, uint64_t offset,
     };
     result = readFileSource(&opened, offset, destination, size);
     release(file);
+    layeredfsDiagEnd(diag);
     return result;
 }

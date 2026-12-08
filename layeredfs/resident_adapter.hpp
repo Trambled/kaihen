@@ -121,6 +121,10 @@ struct ResidentRoot {
     const ResidentContext* fallback;
     // Serializes mailbox completion across FS workers.
     std::uint64_t processing;
+    // (nx2 fork, diagnostics) Zero, or the address of a ReadDiag
+    // (usb_mailbox.hpp) that HEN has mapped and set up: the reads in flight
+    // are then noted there.
+    std::uint64_t read_diag;
 };
 
 // Diagnostic forwarding does not publish a new context, so it can reserve
