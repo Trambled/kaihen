@@ -44,6 +44,12 @@ under. A refused service is then stood in for only when no other form of its
 name is on the list. Without a list, the forms SDKs ask for first (`:a`,
 `:s`, `:sys`, `:m`, `:r`) are left refused.
 
+## The game's add-on content
+
+With a list written after the mark `NX2STANDIN-AOC1` (`standinAoc`: a folder of the SD card, the id of index 0, and the
+indexes), the module answers the game's `aoc:u` from that list and serves each one's RomFS image from the folder
+(`<id>.bin`) when the game mounts it. See `ADDONS.md`. Not yet tried on a console.
+
 ## Building
 
 ```sh
